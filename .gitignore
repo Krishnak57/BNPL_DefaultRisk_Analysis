@@ -1,0 +1,17 @@
+# data (download with scripts/00_get_data.py)
+data/raw/*.csv
+
+# large generated artifacts (re-created by run_all.py)
+results/fitted_models.joblib
+results/test_scores.csv
+results/split.npz
+
+# python / editors
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+.DS_Store
+.vscode/
+~$*.docx

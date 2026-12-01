@@ -1,0 +1,14 @@
+,Random Forest,Logistic Regression
+utilization,0.06424,0.09323
+late_90,0.03299,0.03186
+late_30_59,0.03257,0.03219
+late_60_89,0.01820,0.01573
+age,0.00600,0.00716
+open_credit_lines,0.00344,0.00325
+debt_ratio,0.00233,0.00231
+monthly_debt,0.00199,0.00290
+monthly_income,0.00156,-0.00025
+real_estate_loans,0.00071,0.00048
+dependents,0.00033,0.00003
+special_late_code,0.00022,0.00186
+income_missing,0.00016,-0.00003

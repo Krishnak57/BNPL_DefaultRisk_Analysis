@@ -1,0 +1,5 @@
+band,borrowers,default_rate,defaults,share_of_all_defaults
+A: lowest-risk 60%,18000,0.0122,220,0.1097
+B: next 25%,7500,0.0636,477,0.2379
+C: next 10%,3000,0.1943,583,0.2908
+D: riskiest 5%,1500,0.4833,725,0.3616

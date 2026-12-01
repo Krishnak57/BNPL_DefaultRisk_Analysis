@@ -1,0 +1,7 @@
+A,B,AUC_diff,CI_low,CI_high,share_of_resamples_A_better
+Random Forest,Logistic Regression,0.0054,0.0030,0.0079,1.0000
+Random Forest,Decision Tree,0.0090,0.0066,0.0116,1.0000
+Random Forest,SVM (RBF),0.0159,0.0130,0.0193,1.0000
+Logistic Regression,Decision Tree,0.0036,0.0007,0.0064,0.9960
+Logistic Regression,SVM (RBF),0.0105,0.0069,0.0142,1.0000
+Gradient Boosting (benchmark),Random Forest,0.0021,0.0007,0.0035,1.0000

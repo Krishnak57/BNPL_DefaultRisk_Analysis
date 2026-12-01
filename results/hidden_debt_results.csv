@@ -1,0 +1,45 @@
+model,view,setup,repeat,auc,capture_all,bnpl_share,bnpl_default_rate,capture_bnpl,capture_bnpl_full_info,bnpl_defaulters,slipped_through,mean_pd_bnpl_full,mean_pd_bnpl_hidden
+Logistic Regression,Full information,Retrained,0,0.86192,0.64938,,,,,,,,
+Logistic Regression,C: No credit file,Retrained,0,0.66577,0.28579,,,,,,,,
+Logistic Regression,A: Hidden BNPL debt,Retrained,0,0.86187,0.64988,0.20340,0.10243,0.72160,0.73280,,,,
+Logistic Regression,A: Hidden BNPL debt,Stale model,0,0.86223,0.64289,0.20340,0.10243,0.71200,0.73280,625.00000,13.00000,0.44791,0.43410
+Logistic Regression,A: Hidden BNPL debt,Retrained,1,0.86163,0.65137,0.19920,0.10542,0.69365,0.70159,,,,
+Logistic Regression,A: Hidden BNPL debt,Stale model,1,0.86188,0.64339,0.19920,0.10542,0.68254,0.70159,630.00000,12.00000,0.44999,0.43560
+Logistic Regression,A: Hidden BNPL debt,Retrained,2,0.86159,0.64788,0.19880,0.10496,0.70447,0.72045,,,,
+Logistic Regression,A: Hidden BNPL debt,Stale model,2,0.86198,0.64140,0.19880,0.10496,0.69489,0.72045,626.00000,16.00000,0.44785,0.43370
+Logistic Regression,A: Hidden BNPL debt,Retrained,3,0.86173,0.64489,0.20110,0.10807,0.71626,0.74540,,,,
+Logistic Regression,A: Hidden BNPL debt,Stale model,3,0.86203,0.63691,0.20110,0.10807,0.70706,0.74540,652.00000,25.00000,0.45106,0.43714
+Logistic Regression,A: Hidden BNPL debt,Retrained,4,0.86172,0.65087,0.19803,0.10352,0.72683,0.73659,,,,
+Logistic Regression,A: Hidden BNPL debt,Stale model,4,0.86211,0.64239,0.19803,0.10352,0.71382,0.73659,615.00000,14.00000,0.44725,0.43322
+Logistic Regression,B: Hidden BNPL debt + lates,Retrained,0,0.85944,0.64190,0.19953,0.10875,0.67127,0.72811,,,,
+Logistic Regression,B: Hidden BNPL debt + lates,Stale model,0,0.85996,0.62195,0.19953,0.10875,0.64363,0.72811,651.00000,55.00000,0.44523,0.40955
+Logistic Regression,B: Hidden BNPL debt + lates,Retrained,1,0.85898,0.63491,0.20023,0.10621,0.65987,0.73197,,,,
+Logistic Regression,B: Hidden BNPL debt + lates,Stale model,1,0.85959,0.61347,0.20023,0.10621,0.61912,0.73197,638.00000,72.00000,0.45174,0.41542
+Logistic Regression,B: Hidden BNPL debt + lates,Retrained,2,0.85806,0.64040,0.20260,0.11023,0.70149,0.76567,,,,
+Logistic Regression,B: Hidden BNPL debt + lates,Stale model,2,0.85860,0.61895,0.20260,0.11023,0.67463,0.76567,670.00000,61.00000,0.45247,0.41598
+Logistic Regression,B: Hidden BNPL debt + lates,Retrained,3,0.85819,0.63641,0.20403,0.10636,0.64209,0.71889,,,,
+Logistic Regression,B: Hidden BNPL debt + lates,Stale model,3,0.85883,0.61446,0.20403,0.10636,0.61137,0.71889,651.00000,70.00000,0.44512,0.40982
+Logistic Regression,B: Hidden BNPL debt + lates,Retrained,4,0.85963,0.64339,0.19833,0.10034,0.66164,0.71692,,,,
+Logistic Regression,B: Hidden BNPL debt + lates,Stale model,4,0.86038,0.62244,0.19833,0.10034,0.62647,0.71692,597.00000,54.00000,0.45123,0.41574
+Random Forest,Full information,Retrained,0,0.86734,0.65187,,,,,,,,
+Random Forest,C: No credit file,Retrained,0,0.69250,0.32519,,,,,,,,
+Random Forest,A: Hidden BNPL debt,Retrained,0,0.86713,0.65187,0.20340,0.10243,0.71520,0.73600,,,,
+Random Forest,A: Hidden BNPL debt,Stale model,0,0.86641,0.65037,0.20340,0.10243,0.73120,0.73600,625.00000,12.00000,0.41884,0.41589
+Random Forest,A: Hidden BNPL debt,Retrained,1,0.86711,0.65586,0.19920,0.10542,0.71587,0.71587,,,,
+Random Forest,A: Hidden BNPL debt,Stale model,1,0.86641,0.65387,0.19920,0.10542,0.72222,0.71587,630.00000,9.00000,0.42104,0.41911
+Random Forest,A: Hidden BNPL debt,Retrained,2,0.86692,0.65287,0.19880,0.10496,0.72045,0.72204,,,,
+Random Forest,A: Hidden BNPL debt,Stale model,2,0.86623,0.65436,0.19880,0.10496,0.73003,0.72204,626.00000,5.00000,0.41933,0.41710
+Random Forest,A: Hidden BNPL debt,Retrained,3,0.86704,0.65087,0.20110,0.10807,0.71779,0.73006,,,,
+Random Forest,A: Hidden BNPL debt,Stale model,3,0.86643,0.65037,0.20110,0.10807,0.72546,0.73006,652.00000,12.00000,0.42149,0.41923
+Random Forest,A: Hidden BNPL debt,Retrained,4,0.86715,0.65137,0.19803,0.10352,0.71220,0.72520,,,,
+Random Forest,A: Hidden BNPL debt,Stale model,4,0.86616,0.65237,0.19803,0.10352,0.72683,0.72520,615.00000,8.00000,0.41754,0.41457
+Random Forest,B: Hidden BNPL debt + lates,Retrained,0,0.86456,0.64489,0.19953,0.10875,0.68664,0.73272,,,,
+Random Forest,B: Hidden BNPL debt + lates,Stale model,0,0.86421,0.63741,0.19953,0.10875,0.68817,0.73272,651.00000,42.00000,0.41512,0.39178
+Random Forest,B: Hidden BNPL debt + lates,Retrained,1,0.86455,0.64339,0.20023,0.10621,0.68495,0.73511,,,,
+Random Forest,B: Hidden BNPL debt + lates,Stale model,1,0.86411,0.62993,0.20023,0.10621,0.66614,0.73511,638.00000,54.00000,0.42136,0.39796
+Random Forest,B: Hidden BNPL debt + lates,Retrained,2,0.86383,0.65187,0.20260,0.11023,0.72388,0.75970,,,,
+Random Forest,B: Hidden BNPL debt + lates,Stale model,2,0.86282,0.63192,0.20260,0.11023,0.70000,0.75970,670.00000,47.00000,0.42208,0.39885
+Random Forest,B: Hidden BNPL debt + lates,Retrained,3,0.86348,0.64190,0.20403,0.10636,0.67281,0.72043,,,,
+Random Forest,B: Hidden BNPL debt + lates,Stale model,3,0.86299,0.62843,0.20403,0.10636,0.64823,0.72043,651.00000,59.00000,0.41475,0.39227
+Random Forest,B: Hidden BNPL debt + lates,Retrained,4,0.86436,0.64788,0.19833,0.10034,0.69012,0.73702,,,,
+Random Forest,B: Hidden BNPL debt + lates,Stale model,4,0.86449,0.63292,0.19833,0.10034,0.67337,0.73702,597.00000,46.00000,0.42253,0.39895

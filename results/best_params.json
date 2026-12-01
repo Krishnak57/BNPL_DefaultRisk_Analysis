@@ -1,0 +1,42 @@
+{
+  "Logistic Regression": {
+    "params": {
+      "C": 0.01
+    },
+    "cv_auc": 0.8554290051756709,
+    "threshold": 0.770795091221808
+  },
+  "Decision Tree": {
+    "params": {
+      "max_depth": 8,
+      "min_samples_leaf": 200
+    },
+    "cv_auc": 0.8526125037069415,
+    "threshold": 0.7840187617291061
+  },
+  "Random Forest": {
+    "params": {
+      "max_depth": 12,
+      "min_samples_leaf": 50,
+      "n_estimators": 200
+    },
+    "cv_auc": 0.8632313503281352,
+    "threshold": 0.7418063487315506
+  },
+  "SVM (RBF)": {
+    "params": {
+      "C": 0.3,
+      "gamma": 0.03
+    },
+    "cv_auc": 0.8454564040466437,
+    "threshold": 0.830576169793928
+  },
+  "Gradient Boosting (benchmark)": {
+    "params": {
+      "learning_rate": 0.05,
+      "max_leaf_nodes": 15
+    },
+    "cv_auc": 0.8637932032823566,
+    "threshold": 0.7653014620326647
+  }
+}
