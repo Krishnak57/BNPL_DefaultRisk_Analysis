@@ -3,7 +3,7 @@
     "params": {
       "C": 0.01
     },
-    "cv_auc": 0.8554290051756709,
+    "cv_auc": 0.8554290051756707,
     "threshold": 0.770795091221808
   },
   "Decision Tree": {
@@ -20,16 +20,16 @@
       "min_samples_leaf": 50,
       "n_estimators": 200
     },
-    "cv_auc": 0.8632313503281352,
-    "threshold": 0.7418063487315506
+    "cv_auc": 0.8632285782189429,
+    "threshold": 0.7427170859014841
   },
   "SVM (RBF)": {
     "params": {
       "C": 0.3,
       "gamma": 0.03
     },
-    "cv_auc": 0.8454564040466437,
-    "threshold": 0.830576169793928
+    "cv_auc": 0.8454550187595014,
+    "threshold": 0.8304830711235255
   },
   "Gradient Boosting (benchmark)": {
     "params": {

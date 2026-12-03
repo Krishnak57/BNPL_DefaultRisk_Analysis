@@ -1,5 +1,6 @@
 // Builds report/BNPL_Default_Risk_Report.docx from report/numbers.json and figures/.
 //   python report/make_numbers.py && node report/build_report.js
+// Every number in the text comes from numbers.json, which is built from results/.
 const fs = require("fs");
 const path = require("path");
 const {
@@ -14,30 +15,31 @@ const BODY = 22; // 11 pt
 const SMALL = 18; // 9 pt
 
 // ---------- helpers ----------
-// Inline markup: **bold**, *italic*
+// Inline markup: **bold** (used only in labels and table headers), *italic*
 function runs(text, opts = {}) {
   const out = [];
   const re = /(\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  const size = opts.size || BODY;
   let last = 0, m;
   while ((m = re.exec(text)) !== null) {
-    if (m.index > last) out.push(new TextRun({ text: text.slice(last, m.index), font: FONT, size: opts.size || BODY }));
+    if (m.index > last) out.push(new TextRun({ text: text.slice(last, m.index), font: FONT, size }));
     const t = m[0];
-    if (t.startsWith("**")) out.push(new TextRun({ text: t.slice(2, -2), bold: true, font: FONT, size: opts.size || BODY }));
-    else out.push(new TextRun({ text: t.slice(1, -1), italics: true, font: FONT, size: opts.size || BODY }));
+    if (t.startsWith("**")) out.push(new TextRun({ text: t.slice(2, -2), bold: true, font: FONT, size }));
+    else out.push(new TextRun({ text: t.slice(1, -1), italics: true, font: FONT, size }));
     last = m.index + t.length;
   }
-  if (last < text.length) out.push(new TextRun({ text: text.slice(last), font: FONT, size: opts.size || BODY }));
+  if (last < text.length) out.push(new TextRun({ text: text.slice(last), font: FONT, size }));
   return out;
 }
 const P = (text, o = {}) => new Paragraph({
-  children: runs(text, o), alignment: o.align || AlignmentType.JUSTIFIED,
+  children: runs(text, o), alignment: o.align || AlignmentType.LEFT,
   spacing: { after: o.after ?? 100, before: o.before ?? 0, line: 252 },
 });
 const H1 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(t)] });
 const H2 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(t)] });
-const bullet = (text, ref = "bullets") => new Paragraph({
+const item = (text, ref = "bullets") => new Paragraph({
   numbering: { reference: ref, level: 0 }, children: runs(text),
-  alignment: AlignmentType.JUSTIFIED, spacing: { after: 50, line: 252 },
+  alignment: AlignmentType.LEFT, spacing: { after: 50, line: 252 },
 });
 const caption = (text) => new Paragraph({
   children: runs(text, { size: SMALL }), alignment: AlignmentType.LEFT, spacing: { before: 40, after: 140 },
@@ -62,12 +64,12 @@ function table(header, rows, widths, opts = {}) {
     width: { size: widths[i], type: WidthType.DXA },
     margins: { top: 30, bottom: 30, left: 70, right: 70 },
     shading: isHead ? { type: ShadingType.CLEAR, color: "auto", fill: "E8EEF6" }
-      : (opts.highlightRow === rowIdx ? { type: ShadingType.CLEAR, color: "auto", fill: "F3F8F1" } : undefined),
+      : (opts.highlightRow === rowIdx ? { type: ShadingType.CLEAR, color: "auto", fill: "EAF6EF" } : undefined),
     borders: { top: isHead ? thin : none, bottom: thin, left: none, right: none },
     children: [new Paragraph({
       alignment: i === 0 || (opts.leftCols || []).includes(i) ? AlignmentType.LEFT : AlignmentType.CENTER,
       children: runs(isHead ? `**${txt}**` : txt, { size: SMALL }), spacing: { after: 0 },
-      keepNext: isHead || rowIdx !== last, // keep the whole table on one page
+      keepNext: !opts.allowSplit && (isHead || rowIdx !== last), // keep short tables on one page
     })],
   });
   return new Table({
@@ -79,11 +81,15 @@ function table(header, rows, widths, opts = {}) {
 
 // ---------- content ----------
 const t2 = N.table2;
-const shortName = { "Logistic Regression": "Logistic regression (LR)", "Decision Tree": "Decision tree (DT)",
-  "Random Forest": "**Random forest (RF)**", "SVM (RBF)": "SVM, RBF kernel*", "Gradient Boosting (benchmark)": "Gradient boosting (benchmark)" };
-const viewName = { "Full information": "Full information", "A: Hidden BNPL debt": "A: BNPL balances + stacked loans hidden",
-  "B: Hidden BNPL debt + lates": "B: A + half of BNPL users’ 30–89 day lates hidden",
-  "C: No credit file": "C: No credit file (application data only)" };
+const name2 = { "Logistic Regression": "Logistic regression", "Decision Tree": "Decision tree",
+  "Random Forest": "**Random forest (final model)**", "SVM (RBF)": "Support vector machine*",
+  "Gradient Boosting (benchmark)": "Gradient boosting (outside reference)" };
+const view3 = { "Full information": "Full information", "A: Hidden BNPL debt": "A: BNPL debt and loan count hidden",
+  "B: Hidden BNPL debt + lates": "B: A, plus half of BNPL users’ 30–89 day late payments hidden",
+  "C: No credit file": "C: No credit file (application facts only)" };
+const t3rf = (r) => r.auc.split(" ")[0];
+const t3cap = (r) => r.cap.split(" ")[0];
+const slipRF = (r) => (r.slip === "—" ? "—" : r.slip.split(" ")[0]);
 
 const children = [
   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 60 },
@@ -94,62 +100,70 @@ const children = [
     children: runs("DTSC 3010 Final Project Report · University of North Texas · December 2026", { size: 19 }) }),
 
   H1("1. Introduction"),
-  P(`Buy Now, Pay Later (BNPL) loans split a purchase into interest-free installments. Federal Reserve staff estimate that providers issued about $156.7 billion of BNPL credit in 2025 (Acree et al., 2026), yet most “pay in 4” loans are still not reported to the credit bureaus (Board of Governors, 2026). A lender may therefore see neither all of a borrower’s debts nor how they were repaid. More than one in five consumers with a credit record used BNPL in 2022, disproportionately those already carrying high card balances (CFPB, 2025a). In a 2026 survey, 47% of users had paid a BNPL loan late in the past year, up from 34% in 2024, and 63% had held several at once (Schulz, 2026). The industry response has been slow: Affirm began reporting all its loans to Experian in 2025 (Affirm, 2025) and FICO released BNPL-aware scores (Axios, 2025), but most providers still do not report. A related gap is applicants with little or no history: in 2020, 25.3 million U.S. adults had a credit record too thin or stale to be scored (CFPB, 2025b).`),
-  P(`We ask: **(1)** which of four classifiers (logistic regression, decision tree, random forest, SVM) best predicts serious delinquency, and **(2)** how much predictive power a lender loses when BNPL debt and repayment history are invisible, or when there is no credit file at all. Our proposal planned to add a simulated “number of BNPL loans” column. We dropped that design because a column generated from existing features adds no information, and one generated using the outcome leaks it. Instead, we treat each record as the borrower’s complete picture and hide what a lender would not see (Section 3.3).`),
+  P(`Our goal was to build a model that predicts which loan applicants are likely to fall seriously behind on their payments, using only what a lender normally has: an application and a credit report. We also wanted to know how well it holds up when part of the borrower’s picture is missing.`),
+  P(`One growing source of missing information is Buy Now, Pay Later (BNPL) loans, which split a purchase into a few interest-free payments. Providers issued about $156.7 billion of BNPL credit in 2025 (Acree et al., 2026), but most BNPL lenders do not report these loans to the credit bureaus (Board of Governors, 2026), so a lender can miss some of an applicant’s debts and late payments. BNPL users also tend to be stretched: in 2022, 21% of consumers with a credit record used BNPL, and on average they were using 60–66% of their card limits, against 34% for non-users (CFPB, 2025a). In 2026, 47% of BNPL users said they had paid late in the past year, up from 34% in 2024 (Schulz, 2026). A second gap is thin or missing credit history: in 2020, 2.7% of U.S. adults had no credit record and another 9.8% had one too thin or old to score (CFPB, 2025b).`),
+  P(`We answer three questions. (1) Which of the four methods we studied (logistic regression, decision tree, random forest, support vector machine) predicts best? This comparison is how we chose our final model. (2) How much accuracy does a lender lose when BNPL debt and late payments are hidden? (3) How well can anyone predict for an applicant with no credit file? Our proposal planned to add a made-up “number of BNPL loans” column. We dropped it: a column built from the other columns tells the model nothing new, and one built from the answer would let the model cheat. Section 3.3 explains what we did instead.`),
 
   H1("2. Dataset Description"),
-  P(`We use Kaggle’s *Give Me Some Credit* data (Credit Fusion & Cukierski, 2011): ${N.rows} U.S. borrowers with 10 predictors (revolving utilization, age, counts of 30–59, 60–89 and 90+ day late payments, debt ratio, monthly income, open credit lines and loans, real-estate loans, dependents). The target, *SeriousDlqin2yrs*, marks borrowers who became 90+ days past due within two years: ${N.defaults} (${N.default_rate}), so the classes are heavily imbalanced. Delinquency rises from ${N.late0_dr} for borrowers with no previous 90-day late payment to ${N.late3_dr} for those with three or more. Our audit confirmed every figure in the mid-term presentation and also found the issues in Table 1. **Thin-file** borrowers (at most two open credit lines and no real-estate loan) number ${N.thin_n} (${N.thin_pct}) and default at ${N.thin_dr}, versus ${N.est_dr} for everyone else.`),
-  tableTitle("**Table 1.** Data-quality issues found in the audit and how each was handled"),
-  table(["Issue", "Rows", "Evidence", "Treatment"], [
-    ["Monthly income missing or zero", `${N.inc_missing_or_zero} (${N.inc_missing_or_zero_pct})`, `Missing-income borrowers default *less* (${N.dr_inc_missing} vs ${N.dr_inc_present})`, "Missing flag + median fill"],
-    ["DebtRatio holds dollars, not a ratio, when income is missing", `${N.debt_ratio_gt1_incmiss} of the ${N.debt_ratio_gt1} rows with ratio > 1`, `Median ${N.dr_median_missing} vs ${N.dr_median_present}`, "Split into debt ratio + monthly debt amount"],
-    ["Late-payment codes 96 / 98", N.late_codes, `Placeholder rows; ${N.late_codes_dr} default`, "Flag kept; fake counts set missing"],
-    ["Utilization above 10× the limit", N.util10, `Default rate ${N.util10_dr}, i.e. the base rate`, "Set missing; values capped at 2"],
-    ["Dependents missing; age = 0", `${N.dep_missing} (${N.dep_missing_pct}); 1`, "—", "Set missing; median fill"],
-    ["Exact duplicate rows", N.dupes, `${N.dupes_incmiss} lack income: sparse, plausibly distinct people`, "Kept"],
-  ], [2700, 1700, 2900, 2060], { leftCols: [2, 3] }),
+  P(`We used the *Give Me Some Credit* dataset from Kaggle (Credit Fusion & Cukierski, 2011). It describes ${N.rows} past borrowers with 10 facts each: age, monthly income, number of dependents, debt ratio (monthly debt payments divided by monthly income), credit utilization (the share of their credit card and personal credit-line limits in use), number of open loans and credit lines, number of real-estate loans, and how many times they had been 30–59, 60–89 and 90 or more days late on a payment. The outcome we predict is whether the person became 90 or more days late within the next two years; we call this defaulting. Only ${N.defaults} people (${N.default_rate}) defaulted, and rare cases are harder to find.`),
+  P(`Past lateness is the clearest warning sign: ${N.late0_dr} of people with no earlier 90-day late payment defaulted, against ${N.late3_dr} of people with three or more. Re-checking our mid-term numbers against the raw file confirmed all of them and turned up the problems in Table 1, which we fixed before modeling. Thin-file borrowers (two or fewer open credit lines and no real-estate loan) number ${N.thin_n} (${N.thin_pct}); ${N.thin_dr} of them defaulted, about twice the ${N.est_dr} rate of everyone else.`),
+  tableTitle("**Table 1.** Problems found in the data and how we handled them"),
+  table(["Problem", "Rows", "What we found", "What we did"], [
+    ["Monthly income missing or zero", `${N.inc_missing_or_zero} (${N.inc_missing_or_zero_pct})`, `They defaulted *less* (${N.dr_inc_missing} vs ${N.dr_inc_present}), so the gap itself tells us something`, "Added a yes/no “income missing” column; filled with the median"],
+    ["Debt ratio is a dollar amount when income is missing", `${N.debt_ratio_gt1_incmiss} of ${N.debt_ratio_gt1} rows above 1`, `Typical value ${N.dr_median_missing}, vs ${N.dr_median_present} for everyone else`, "Split into a debt ratio and a monthly debt amount"],
+    ["Late-payment counts of 96 or 98", N.late_codes, `Codes, not counts; ${N.late_codes_dr} defaulted`, "Kept a yes/no flag; counts set to unknown"],
+    ["Card utilization over 10\u00d7 the limit", N.util10, `${N.util10_dr} defaulted (about average), so likely errors`, "Set to unknown; others capped at 2\u00d7"],
+    ["Dependents missing; one age of 0", `${N.dep_missing}; 1`, "—", "Set to unknown; filled with the median"],
+    ["Exact duplicate rows", N.dupes, `${N.dupes_incmiss} have no income: sparse records`, `Kept; the ${N.dupes_in_both} in both training and test data changed nothing`],
+  ], [2700, 1550, 2610, 2500], { leftCols: [2, 3], allowSplit: true }),
 
   H1("3. Methodology"),
-  H2("3.1 Preparation and evaluation"),
-  P(`We split the data 80/20 into training (120,000) and test (30,000) sets, stratified on the target. Every step that learns from data (median imputation; log transform and scaling for LR and SVM) sits inside a scikit-learn pipeline fitted on the training set only, so no test information leaks into training. Each model weights classes inversely to their frequency, and its decision threshold maximizes F1 on out-of-fold *training* predictions. Hyper-parameters were tuned by 3-fold stratified cross-validation on ROC-AUC, and the test set was used only once. We report ROC-AUC with 95% bootstrap intervals; PR-AUC, which suits a 6.7% positive rate; the Kolmogorov–Smirnov (KS) statistic used in bank scorecards; and precision, recall and F1. Model gaps are tested with a paired bootstrap, and permutation importance shows which features each model uses.`),
-  H2("3.2 Models"),
-  bullet(`**Logistic regression (LR)** models the log-odds of default as a weighted sum of features. It is the standard bank scorecard because each coefficient maps to a denial reason. Regularization C ∈ {0.01, 0.1, 1, 10}; selected C = ${N.params_LR.C}.`),
-  bullet(`**Decision tree (DT)** splits borrowers with if–then rules on one feature at a time. Depth ∈ {4, 6, 8, 10}, minimum leaf ∈ {50, 200, 500}; selected depth ${N.params_DT.max_depth}, leaf ${N.params_DT.min_samples_leaf}.`),
-  bullet(`**Random forest (RF)** averages ${N.params_RF.n_estimators} trees, each grown on a bootstrap sample with a random subset of features at every split, which reduces a single tree’s variance. Depth ∈ {8, 12, 16}, minimum leaf ∈ {20, 50}; selected ${N.params_RF.max_depth} and ${N.params_RF.min_samples_leaf}.`),
-  bullet(`**Support vector machine (SVM)** finds the maximum-margin boundary between classes after an RBF kernel maps features into a higher-dimensional space. Kernel-SVM training cost grows roughly with the square of the sample size, so it was trained on a stratified 25,000-row subsample. C ∈ {0.3, 1, 3}, γ ∈ {scale, 0.03}; selected C = ${N.params_SVM.C}, γ = ${N.params_SVM.gamma}.`),
-  bullet(`As an industry **benchmark** only, histogram gradient boosting (GB), the model family (XGBoost/LightGBM) used in FinRegLab’s (2025) underwriting study.`),
-  H2("3.3 Hidden-debt experiment"),
-  P(`We simulate what a lender sees when part of a record comes from unreported BNPL loans. About 20% of borrowers are made BNPL users (CFPB, 2025a), with the chance rising with card utilization so that borrowers at 75–100% are 2.5 times as likely as those at 10–25% (JPMorganChase Institute, 2026). **View A** hides a random share of each user’s debt averaging 17% (28% under age 25; CFPB, 2025a) and removes 1, 2 or 3 stacked loans from the loan count with probabilities 37%, 38% and 25% (Schulz, 2026). **View B** also hides half of the user’s 30–89 day late payments. That share is our assumption, as no published figure exists; 90+ day delinquencies stay visible because unpaid BNPL debt goes to collections, which are reported. **View C** has no credit file: only age, income, dependents and debt are known. Outcomes are never altered, so any accuracy lost is genuine. Views A and B are run five times each. We evaluate a model retrained on the partial view and a *stale* model trained on complete data but scoring applicants whose BNPL activity is hidden. The business metric is the share of eventual defaulters caught when the riskiest 15% of applicants are flagged for decline or review.`),
+  H2("3.1 Training and testing"),
+  P(`We split the borrowers at random into a training set of 120,000 people, used to build the models, and a test set of 30,000 that the models never saw while being built. Steps that learn from data, such as filling gaps with the median, used the training set only, so nothing from the test set leaked in. Because defaulters are rare, each model gave them extra weight during training. Each method has a few settings, such as how deep a tree may grow; we chose them by 3-fold cross-validation (train on two thirds of the training set, check on the last third, rotate three times, keep the best average).`),
+  P(`Our main score is AUC: the chance that, given one person who defaulted and one who did not, the model gives the defaulter the higher risk score. An AUC of 0.5 is a coin flip and 1.0 is perfect. We also report precision (of the people the model flags, the share who really defaulted), recall (of the people who defaulted, the share the model flagged) and the share of all defaulters caught if a lender reviews the 15% of applicants the model rates riskiest.`),
+  H2("3.2 The models"),
+  item(`Logistic regression gives each fact a learned weight, adds them up and turns the total into a probability. Each weight shows how a fact raises or lowers risk, which is why banks use it widely (regularization C = ${N.params_LR.C}).`),
+  item(`A decision tree asks a chain of yes/no questions, such as “has this person been 90 days late before?”, and ends in a group with a known default rate (depth ${N.params_DT.max_depth}, at least ${N.params_DT.min_samples_leaf} people per group).`),
+  item(`A random forest grows ${N.params_RF.n_estimators} decision trees, each on a different random sample of borrowers and facts, and averages their answers to cancel out single-tree mistakes (depth ${N.params_RF.max_depth}, at least ${N.params_RF.min_samples_leaf} people per group).`),
+  item(`A support vector machine (SVM) finds the boundary that separates defaulters from non-defaulters by the widest margin; its RBF kernel lets that boundary curve. Training time grows roughly with the square of the number of people, so it used 25,000 random training borrowers (C = ${N.params_SVM.C}, gamma = ${N.params_SVM.gamma}).`),
+  item(`As an outside reference only, we also ran gradient boosting, another tree-based method that we did not cover in class.`),
+  H2("3.3 The hidden-debt test"),
+  P(`We treated each record as the borrower’s full financial picture and removed what a lender would not see if part of it came from BNPL loans. The outcomes stayed real, so any drop in accuracy comes only from the hidden information. Settings come from published figures:`),
+  item(`About 20% of borrowers were marked as BNPL users, close to the 21% found by the CFPB (2025a). Following Federal Reserve research cited by Wheat et al. (2026), people using 75–100% of their card limits were made about 2.5 times as likely to be users as people using 10–25%.`),
+  item(`View A hides part of each user’s debt: 17% on average, or 28% for users under 25, which is the share of unsecured debt that BNPL makes up for active BNPL borrowers (CFPB, 2025a). We applied this share to the whole debt ratio, which hides more debt than the real figure would. View A also removes 1, 2 or 3 loans from the loan count with chances of 37%, 38% and 25%, because 63% of BNPL users have held more than one BNPL loan at once and 25% have held three or more (Schulz, 2026).`),
+  item(`View B also hides half of each user’s 30–89 day late payments. No published figure exists for this share, so it is our assumption. Late payments of 90 days or more stay visible, because an unpaid BNPL loan handed to a debt collector can be reported to the credit bureaus (CFPB, 2024).`),
+  item(`View C is an applicant with no credit file. The model sees only age, income, dependents and debt.`),
+  P(`Views A and B were repeated five times with different random draws. We tested two kinds of lender: one who retrains the model on the incomplete data, and one who keeps using a model built on complete data, which we call the old model.`, { before: 60 }),
 
   H1("4. Result Analysis"),
-  H2("4.1 Model comparison"),
-  tableTitle("**Table 2.** Test-set performance (30,000 borrowers, 2,005 defaulters). Precision, recall and F1 at each model’s F1-optimal training threshold."),
-  table(["Model", "ROC-AUC [95% CI]", "PR-AUC", "KS", "Precision", "Recall", "F1", "Fit (s)"],
-    t2.map((r) => [shortName[r.model], r.auc, r.pr, r.ks, r.p, r.r, r.f1, r.fit]),
-    [2860, 2000, 760, 700, 900, 760, 680, 700], { highlightRow: 2 }),
-  caption("*SVM trained on a 25,000-row stratified subsample. Fit times measured on a 2-core cloud machine."),
-  P(`**Random forest is the best of the four course models** (AUC ${N.RF_auc}, KS ${N.RF_ks}). The paired bootstrap shows its edge is small but real: ${N.diff_RF_LR} AUC over LR (95% CI ${N.diff_RF_LR_ci}), ${N.diff_RF_DT} over DT and ${N.diff_RF_SVM} over SVM. The gradient-boosting benchmark adds only ${N.diff_GB_RF} more. In Lessmann et al.’s (2015) benchmark on this same dataset, LR scored 0.693 against RF’s 0.864. Our much smaller gap comes from cleaning: once the DebtRatio and late-code errors are fixed and skewed features are log-transformed, a transparent LR nearly matches the ensembles. This fits FinRegLab’s (2025) finding that machine learning added up to 2% accuracy. The **SVM is the weakest**, for three reasons: its top-scored borrowers are less often real defaulters (PR-AUC ${N.SVM_pr}; Figure 1b), it could use only a fifth of the training data, and it was the slowest to fit. This is why kernel SVMs are rarely used in large-scale credit scoring. At their thresholds, the models flag 8–9% of applicants (SVM ${N.SVM_flag}) and catch about half of all defaulters at roughly 40% precision.`),
-  figure("roc_pr_curves.png", 6.4, 3.7 / 10),
-  caption("**Figure 1.** (a) ROC and (b) precision–recall curves on the test set. Dashed lines show random guessing and the 6.7% base rate."),
-  P(`LR and RF agree on what matters. In permutation importance, revolving utilization (AUC drop ${N.imp_util_rf} RF / ${N.imp_util_lr} LR) and the three late-payment counts (${N.imp_late_min}–${N.imp_late_max} each) dominate, while debt ratio, income and monthly debt each contribute under ${N.imp_debt_max}. **How a borrower has repaid matters far more than how much they owe.** RF scores also sort borrowers into usable risk tiers: the lowest-risk 60% default at ${N.band_dr[0]}, the next 25% at ${N.band_dr[1]}, the next 10% at ${N.band_dr[2]} and the riskiest 5% at ${N.band_dr[3]}. The riskiest 15% hold ${N.top15_share} of all defaulters. Thin-file borrowers are ranked almost as well as everyone else (RF AUC ${N.thin_auc_rf} vs ${N.est_auc_rf}) because they still have late-payment records, so the problem is a missing file rather than a short one.`),
+  H2("4.1 Choosing the final model"),
+  tableTitle(`**Table 2.** Results on the 30,000 test borrowers. Precision and recall use each model\u2019s own cutoff, which flags ${N.flag_range} of applicants (${N.SVM_flag} for the SVM).`),
+  table(["Model", "AUC (95% range)", "Precision", "Recall", "Defaulters caught in riskiest 15%"],
+    t2.map((r) => [name2[r.model], `${r.auc_only} (${r.ci})`, r.p_pct, r.r_pct, r.cap]),
+    [3300, 1900, 1150, 1150, 1860], { highlightRow: 2 }),
+  caption(`*Trained on 25,000 borrowers instead of 120,000 because of its running time.`),
+  figure("model_summary.png", 6.4, 3.3 / 10),
+  caption("**Figure 1.** (a) AUC of each model on the test data; dots are the scores, lines the 95% ranges, and the axis starts at 0.80. (b) The final model sorts test borrowers into risk groups; the bars show how many in each group defaulted."),
+  P(`Random forest predicted best of the four methods we studied (AUC ${N.RF_auc}), so it is our final model. To make sure its lead over logistic regression was not luck, we re-drew the test set 500 times; random forest came out ahead ${N.diff_RF_LR_share === "100%" ? "every time" : "in " + N.diff_RF_LR_share + " of them"}, by ${N.diff_RF_LR.replace("+", "")} on average. Repeating the whole comparison on five other random splits gave the same order every time, with random forest averaging ${N.split_rf_mean}. Gradient boosting, our outside reference, scored only ${N.diff_GB_RF.replace("+", "")} higher. We also tried to break our own results: models trained on randomly shuffled outcomes did no better than a coin flip (logistic regression averaged ${N.shuffle_lr_mean} over 20 tries), so nothing from the test set leaked into training.`),
+  P(`In practice the gaps are small. A lender reviewing the riskiest 15% of applicants would catch 64\u201366% of future defaulters whichever model it used (Table 2). AUC still favors random forest because it scores the ranking of every applicant, not just one cutoff. Logistic regression did this well mainly because of the cleaning in Table 1: on the raw columns it scored ${N.raw_lr_auc}, and a large earlier study reported 0.693 for logistic regression on this same dataset, against 0.864 for random forest (Lessmann et al., 2015). The SVM had the lowest AUC (${N.SVM_auc}), learned from only a fifth of the training data, was the slowest to train, and only ${N.SVM_p} of the people it flagged really defaulted.`),
+  P(`Figure 1(b) shows what the final model does. Among the 60% of test borrowers it rated safest, ${N.band_dr[0]} defaulted; among the riskiest 5%, ${N.band_dr[3]} did. Random forest and logistic regression rely on the same facts, card utilization and past late payments; debt ratio, income and monthly debt added little. Thin-file borrowers were ranked about as well as everyone else (AUC ${N.thin_auc_rf} vs ${N.est_auc_rf}), probably because ${N.thin_any_late} of them already have a late payment on record.`),
 
-  H2("4.2 Hidden-debt experiment"),
-  tableTitle("**Table 3.** What the lender can see vs. performance. Random forest, with logistic regression in parentheses; views A–B are means of 5 runs."),
-  table(["Lender’s view", "ROC-AUC", "All defaulters caught (riskiest 15%)", "BNPL-user defaulters caught: full → partial view (RF)", "Slip past cutoff, stale model"],
-    N.table3.map((r) => [viewName[r.view], r.auc, r.cap, r.bnpl, r.slip]),
-    [3060, 1350, 1650, 1900, 1400]),
-  caption("“Slip past cutoff” = share of BNPL users who later default and who would have been flagged with full information but are not flagged once their BNPL activity is hidden."),
-  figure("hidden_debt.png", 6.4, 3.5 / 10),
-  caption("**Figure 2.** Accuracy and defaulters caught as the lender’s view shrinks (models retrained on each view; error bars = 1 SD over 5 runs)."),
-  P(`**Hiding BNPL balances and stacked loans (view A) changes almost nothing**: AUC moves by ${N.A_auc_change}. Like real users, simulated BNPL users skew toward high utilization, which stays visible (their default rate is ${N.bnpl_dr} vs 6.7%), so the model already treats them as riskier. **Hiding BNPL late payments (view B) costs little overall but hurts the borrowers affected.** AUC falls by only ${N.B_auc_change}, yet the share of BNPL-user defaulters caught drops from ${N.B_bnpl_full} to ${N.B_bnpl_retrained} even after retraining. A stale model does worse still: its average risk score for BNPL users falls ${N.B_score_drop}, and ${N.B_slip_rf} of BNPL users who later default (${N.B_slip_lr} with LR) slip below the review cutoff. **Losing the credit file entirely (view C) is a far bigger problem.** AUC falls to ${N.C_auc_rf} (LR ${N.C_auc_lr}) and the share of defaulters caught halves, from ${N.full_cap_rf} to ${N.C_cap_rf}.`),
+  H2("4.2 What hidden debt costs a lender"),
+  tableTitle("**Table 3.** Random forest results for each view (views A and B are averages of five runs)"),
+  table(["What the lender can see", "AUC", "Defaulters caught in riskiest 15%", "BNPL users who later defaulted: share caught, full view → this view", "Future defaulters among BNPL users missed by the old model"],
+    N.table3.map((r) => [view3[r.view], t3rf(r), t3cap(r), r.bnpl, slipRF(r)]),
+    [3000, 900, 1700, 2000, 1760]),
+  caption("The last column counts BNPL users who later defaulted and whom the old model would have flagged with complete data, but missed once their BNPL activity was hidden."),
+  P(`Hiding BNPL balances and loan counts (view A) changed almost nothing: AUC moved by ${N.A_auc_change}. Like real users, the simulated BNPL users skew toward high card utilization, which stays visible, so the model already rated them as riskier (${N.bnpl_dr} of them defaulted, against 6.7% overall). Hiding their late payments (view B) lowered AUC by only ${N.B_auc_change}, but it hurt the people it affected. The retrained model caught ${N.B_bnpl_retrained} of the BNPL users who later defaulted, against ${N.B_bnpl_full} with the full view. The old model did worse: ${N.B_slip_rf} of the BNPL users who later defaulted would have been flagged with complete data but were missed (${N.B_slip_lr} with logistic regression). Losing the credit file entirely (view C) was a far bigger problem. AUC fell to ${N.C_auc_rf}, and the share of defaulters caught in the riskiest 15% fell by half, from ${N.full_cap_rf} to ${N.C_cap_rf}.`),
 
   H1("5. Conclusion"),
-  P(`Random forest is the most accurate of the four models (AUC ${N.RF_auc}). Logistic regression is within ${N.diff_RF_LR.replace("+", "")} and far easier to explain, and the SVM is both the slowest and the weakest. The thread connecting our results to the research is that **lenders are missing repayment behavior, not debt amounts**. BNPL users already stand out through high utilization (CFPB, 2025a), so hiding their balances barely mattered. Hiding their late payments let up to one in ten future defaulters through, and having no history at all halved detection. The industry’s two main fixes target this directly: BNPL payment reporting with BNPL-aware scores (Affirm, 2025; Axios, 2025), and cash-flow data for applicants without a file, which improved accuracy and access in FinRegLab’s (2025) study. Our results support four practices:`),
-  bullet(`**Explainable champion, ML challenger.** Use LR to generate the specific denial reasons that ECOA requires even when complex models are used (CFPB, 2022), and RF to rank applicants.`, "numbers"),
-  bullet(`**Decide in tiers.** Approve the lowest-risk 60% (${N.band_dr[0]} default), review the middle bands, and decline or request more data for the riskiest 5% (${N.band_dr[3]} default).`, "numbers"),
-  bullet(`**Treat no-file applicants as their own segment.** A bureau-style model cannot sort them (AUC ${N.C_auc_rf}), so start them on small limits that grow with on-time payment, the “low and slow” approach BNPL firms already use (Board of Governors, 2026), and add cash-flow data with consent.`, "numbers"),
-  bullet(`**Retrain as BNPL reporting changes.** A model built on complete data under-rates BNPL users once their lates are hidden, so monitor score drift by segment.`, "numbers"),
-  P(`**Limitations.** The data date from around 2011 and contain no real BNPL loans, so views A–B rest on survey-based parameters plus our assumed 50% hidden-late share. Debt amounts are weak predictors here, so hidden balances may matter more for affordability rules such as mortgage debt-to-income limits. Class-weighted scores need calibration before use as default probabilities, and fairness could not be tested because age is the only protected attribute. A natural next step is the Home Credit dataset, which includes point-of-sale installment loans and alternative data.`, { before: 60 }),
+  P(`Our final model is a random forest. On 30,000 borrowers it had never seen, it gave the higher risk score to the defaulter in ${(parseFloat(N.RF_auc) * 100).toFixed(1)}% of defaulter/non-defaulter pairs, and the 15% of applicants it rated riskiest included ${N.top15_share} of everyone who later defaulted. Logistic regression came very close and is easier to explain, which matters because U.S. law requires a lender who turns someone down to give specific reasons, even when the decision comes from a complex model (CFPB, 2022).`),
+  P(`The hidden-debt test gives one main finding: a lender loses little when it cannot see how much BNPL debt someone owes, more when it cannot see whether they paid on time, and the most when there is no credit history at all. That fits where the industry is moving: Affirm began reporting pay-in-4 loans to Experian in April 2025 (Affirm, 2025), and FICO announced credit scores that include BNPL data (Axios, 2025). Our results suggest four steps for a lender:`),
+  item(`Sort applicants into risk groups instead of making one yes/no call: approve the safest 60% (${N.band_dr[0]} defaulted), review the middle groups, and decline or ask for more information in the riskiest 5% (${N.band_dr[3]} defaulted).`, "numbers"),
+  item(`Handle applicants with no credit file separately, because the model can barely sort them (AUC ${N.C_auc_rf}). Start them on small limits that grow with on-time payments, the “low and slow” approach BNPL firms already use (Board of Governors, 2026). Bank-account (cash-flow) data may help, though FinRegLab (2025) could not yet measure its effect on people with no credit history.`, "numbers"),
+  item(`Keep a logistic regression next to the random forest to produce the denial reasons the law requires.`, "numbers"),
+  item(`Retrain the model as BNPL reporting changes, since a model built on complete data misses more defaulters once their late payments are hidden.`, "numbers"),
+  P(`*Limitations.* The dataset has no real BNPL loans, so views A and B rest on survey figures plus one assumption (half of late payments hidden). The data were released in 2011, before BNPL became common. Debt amounts predicted little here, so hidden balances may matter more for decisions built on debt-to-income limits, such as mortgages. The model’s scores rank people well but are not exact probabilities of default, and we could not test fairness because age is the only personal characteristic in the data. A natural next step is the Home Credit dataset, which includes store installment loans and borrowers with little credit history.`, { before: 60 }),
 
   H1("References"),
 ];
@@ -158,15 +172,16 @@ const refs = [
   "Acree, N. R., Barnes, K., Bruce, A., & Hannon, S. M. (2026, June 5). *“Buy Now, Pay Later” beyond “Pay in 4”: A comprehensive product overview* (FEDS Notes). Board of Governors of the Federal Reserve System. https://www.federalreserve.gov/econres/notes/feds-notes/buy-now-pay-later-beyond-pay-in-4-a-comprehensive-product-overview-20260605.html",
   "Affirm Holdings. (2025, March 19). *Affirm expands credit reporting with Experian to include all pay-over-time products* [Press release]. Business Wire. https://www.businesswire.com/news/home/20250319542289/en",
   "Axios. (2025, June 23). *FICO to incorporate buy-now-pay-later loans into credit scores.* https://www.axios.com/2025/06/23/fico-credit-scores-bnpl-buy-now-pay-later",
-  "Board of Governors of the Federal Reserve System. (2026, August). What is buy now, pay later? *Consumer & Community Context, 7*(1). https://www.federalreserve.gov/publications/2026-august-consumer-community-context.htm",
-  "Consumer Financial Protection Bureau. (2022). *Circular 2022-03: Adverse action notification requirements in connection with credit decisions based on complex algorithms.* https://www.consumerfinance.gov/compliance/circulars/circular-2022-03-adverse-action-notification-requirements-in-connection-with-credit-decisions-based-on-complex-algorithms/",
-  "Consumer Financial Protection Bureau. (2025a, January). *Consumer use of buy now, pay later and other unsecured debt.* https://files.consumerfinance.gov/f/documents/cfpb_BNPL_Report_2025_01.pdf",
+  "Board of Governors of the Federal Reserve System. (2026, August). *Consumer & Community Context – August 2026.* https://www.federalreserve.gov/publications/2026-august-consumer-community-context.htm",
+  "Consumer Financial Protection Bureau. (2022, May 26). *Consumer Financial Protection Circular 2022-03: Adverse action notification requirements in connection with credit decisions based on complex algorithms.* https://www.consumerfinance.gov/compliance/circulars/circular-2022-03-adverse-action-notification-requirements-in-connection-with-credit-decisions-based-on-complex-algorithms/",
+  "Consumer Financial Protection Bureau. (2024, September 4). *Will a Buy Now, Pay Later (BNPL) loan impact my credit scores?* Ask CFPB. https://www.consumerfinance.gov/ask-cfpb/will-a-buy-now-pay-later-bnpl-loan-impact-my-credit-scores-en-2117/",
+  "Consumer Financial Protection Bureau. (2025a, January). *Consumer use of Buy Now, Pay Later and other unsecured debt.* https://files.consumerfinance.gov/f/documents/cfpb_BNPL_Report_2025_01.pdf",
   "Consumer Financial Protection Bureau. (2025b, June). *Technical correction and update to the CFPB’s credit invisibles estimate.* https://files.consumerfinance.gov/f/documents/cfpb_update-credit-invisibles-estimate_2025-06.pdf",
   "Credit Fusion, & Cukierski, W. (2011). *Give me some credit* [Data set]. Kaggle. https://www.kaggle.com/c/GiveMeSomeCredit",
   "FinRegLab. (2025). *Advancing the credit ecosystem: Machine learning & cash flow data in consumer underwriting* [Fact sheet]. https://finreglab.org/wp-content/uploads/2025/06/FinRegLab_07-01-2025_Advancing-the-Credit-Ecosystem-Factsheet.pdf",
-  "JPMorganChase Institute. (2026, March 3). *Convenience or liquidity valve? Buy now, pay later and homeowner balance sheets.* https://www.jpmorganchase.com/institute/all-topics/housing/convenience-or-liquidity-valve-buy-now-pay-later",
   "Lessmann, S., Baesens, B., Seow, H.-V., & Thomas, L. C. (2015). Benchmarking state-of-the-art classification algorithms for credit scoring: An update of research. *European Journal of Operational Research, 247*(1), 124–136. https://doi.org/10.1016/j.ejor.2015.05.030",
   "Schulz, M. (2026, November 17). *BNPL tracker: Nearly half of BNPL users have paid late in the past year, up for a second straight year.* LendingTree. https://www.lendingtree.com/personal/buy-now-pay-later-loan-statistics/",
+  "Wheat, C., Henry-Nickie, M., Kim, S., Neal, M., & Francisco, A. (2026, March 3). *Convenience or liquidity valve? Buy Now, Pay Later and homeowner balance sheets.* JPMorganChase Institute. https://www.jpmorganchase.com/institute/all-topics/housing/convenience-or-liquidity-valve-buy-now-pay-later",
 ];
 for (const r of refs) {
   children.push(new Paragraph({ children: runs(r, { size: SMALL }), alignment: AlignmentType.LEFT,

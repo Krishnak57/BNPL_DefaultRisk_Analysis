@@ -36,8 +36,10 @@ N["defaults"] = f"{audit['defaults']:,}"
 N["default_rate"] = pct(audit["default_rate"], 2)
 N["inc_missing_or_zero"] = f"{audit['missing_monthly_income'] + audit['zero_monthly_income']:,}"
 N["inc_missing_or_zero_pct"] = pct((audit['missing_monthly_income'] + audit['zero_monthly_income']) / audit['rows'])
-N["dr_inc_missing"] = pct(audit["default_rate_income_missing"])
-N["dr_inc_present"] = pct(audit["default_rate_income_present"])
+N["dr_inc_missing"] = pct(audit["default_rate_income_missing_or_zero"])
+N["dr_inc_present"] = pct(audit["default_rate_income_positive"])
+N["thin_any_late"] = pct(audit["thin_file_any_late_pct"], 0)
+N["est_any_late"] = pct(audit["established_any_late_pct"], 0)
 N["debt_ratio_gt1"] = f"{audit['debt_ratio_above_1']:,}"
 N["debt_ratio_gt1_incmiss"] = f"{audit['debt_ratio_above_1_and_income_missing']:,}"
 N["dr_median_missing"] = f"{audit['debt_ratio_median_income_missing']:,.0f}"
@@ -65,14 +67,18 @@ for m, row in mc.iterrows():
     N["table2"].append({
         "model": m, "auc": f"{row.ROC_AUC:.3f} [{row.AUC_CI_low:.3f}, {row.AUC_CI_high:.3f}]",
         "pr": f3(row.PR_AUC), "ks": f3(row.KS), "p": f3(row.Precision), "r": f3(row.Recall),
-        "f1": f3(row.F1), "flag": pct(row.Flagged_share, 1), "fit": f"{row.Fit_seconds:.1f}"})
+        "f1": f3(row.F1), "flag": pct(row.Flagged_share, 1), "fit": f"{row.Fit_seconds:.1f}",
+        "auc_only": f3(row.ROC_AUC), "ci": f"{row.AUC_CI_low:.3f}\u2013{row.AUC_CI_high:.3f}",
+        "p_pct": pct(row.Precision, 0), "r_pct": pct(row.Recall, 0), "cap": pct(row.Caught_top15, 1)})
     k = short[m]
     N[f"{k}_auc"], N[f"{k}_pr"], N[f"{k}_ks"] = f3(row.ROC_AUC), f3(row.PR_AUC), f3(row.KS)
     N[f"{k}_flag"], N[f"{k}_p"], N[f"{k}_r"] = pct(row.Flagged_share, 0), pct(row.Precision, 0), pct(row.Recall, 0)
+    N[f"{k}_cap"] = pct(row.Caught_top15, 1)
 for _, d in diffs.iterrows():
     k = f"diff_{short[d.A]}_{short[d.B]}"
     N[k] = f"{d.AUC_diff:+.3f}"
     N[k + "_ci"] = f"{d.CI_low:.3f} to {d.CI_high:.3f}"
+    N[k + "_share"] = pct(d.share_of_resamples_A_better, 0)
 for m, p in params.items():
     N[f"params_{short[m]}"] = p["params"]
 N["imp_util_rf"], N["imp_util_lr"] = f3(imp.loc["utilization", "Random Forest"]), f3(imp.loc["utilization", "Logistic Regression"])
@@ -123,6 +129,15 @@ N["C_auc_rf"] = f3(g("Random Forest", "Retrained", "C: No credit file", "auc_mea
 N["C_auc_lr"] = f3(g("Logistic Regression", "Retrained", "C: No credit file", "auc_mean"))
 N["C_cap_rf"] = pct(g("Random Forest", "Retrained", "C: No credit file", "capture_all_mean"), 0)
 N["full_cap_rf"] = pct(g("Random Forest", "Retrained", "Full information", "capture_all_mean"), 0)
+
+rob = json.loads((R / "robustness.json").read_text())
+N["shuffle_lr_mean"] = f3(rob["shuffled_labels"]["Logistic Regression"]["mean"])
+N["split_rf_mean"] = f3(rob["other_splits"]["mean"]["Random Forest"])
+N["same_rank"] = rob["other_splits"]["same_ranking_every_split"]
+N["raw_lr_auc"] = f"{rob['lr_raw_vs_clean']['raw_columns']:.2f}"
+N["dupes_in_both"] = rob["duplicates"]["test_rows_matching_train"]
+fl = sorted(mc.loc[["Logistic Regression", "Decision Tree", "Random Forest", "Gradient Boosting (benchmark)"], "Flagged_share"])
+N["flag_range"] = f"{100*fl[0]:.0f}\u2013{100*fl[-1]:.0f}%"
 
 (Path(__file__).parent / "numbers.json").write_text(json.dumps(N, indent=2, ensure_ascii=False))
 print(json.dumps(N, indent=1, ensure_ascii=False))

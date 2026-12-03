@@ -61,9 +61,10 @@ def build_features(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     special = df[LATE_COLS].isin([96, 98]).any(axis=1)
     df["special_late_code"] = special.astype(int)
     df.loc[special, LATE_COLS] = np.nan
-    # (A "total past due" sum was tried and dropped: it is collinear with the three counts
-    #  and flipped the sign of the 30-59 day coefficient in logistic regression, which would
-    #  produce nonsense denial reasons. Test AUC changed by < 0.001.)
+    # (A "total past due" sum of the three counts was tried and dropped. It overlaps with the
+    #  three counts and flipped the sign of the 30-59 day coefficient in logistic regression,
+    #  which would give nonsense denial reasons. Cost, measured with 3-fold cross-validation
+    #  on the TRAINING set only: about 0.001 AUC for LR and 0.0002 for RF.)
 
     # 3) Income. Missing (and zero) income is informative: these borrowers default LESS
     #    often (5.6% vs 6.9%), so we add a flag instead of silently median-filling.

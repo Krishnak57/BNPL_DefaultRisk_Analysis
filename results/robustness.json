@@ -1,0 +1,60 @@
+{
+  "shuffled_labels": {
+    "Logistic Regression": {
+      "mean": 0.5049565085322059,
+      "min": 0.26213237223070207,
+      "max": 0.6747397001334848
+    },
+    "Random Forest": {
+      "mean": 0.3913350308814498,
+      "min": 0.35937789033399714,
+      "max": 0.41199028682980887
+    },
+    "Random Forest (leaf 2000)": {
+      "mean": 0.5266550240461239
+    }
+  },
+  "duplicates": {
+    "test_rows_matching_train": 163,
+    "rf_auc_all": 0.867337220442375,
+    "rf_auc_without": 0.8671468803477854
+  },
+  "other_splits": {
+    "mean": {
+      "Logistic Regression": 0.8581524345948844,
+      "Decision Tree": 0.8545851356605807,
+      "Random Forest": 0.8651834122498719,
+      "SVM (RBF)": 0.8511969923378728,
+      "Gradient Boosting (benchmark)": 0.8668480540032307
+    },
+    "sd": {
+      "Logistic Regression": 0.0038463476700982095,
+      "Decision Tree": 0.0035292806201783597,
+      "Random Forest": 0.0038569501741772738,
+      "SVM (RBF)": 0.0029314751449645874,
+      "Gradient Boosting (benchmark)": 0.003846996188606864
+    },
+    "same_ranking_every_split": true,
+    "ranking": [
+      "Gradient Boosting (benchmark)",
+      "Random Forest",
+      "Logistic Regression",
+      "Decision Tree",
+      "SVM (RBF)"
+    ]
+  },
+  "lr_raw_vs_clean": {
+    "raw_columns": 0.7999036343771755,
+    "cleaned_no_log": 0.8623118663423598
+  },
+  "total_past_due_cv": {
+    "Logistic Regression": {
+      "without": 0.8554290051756707,
+      "with": 0.8565009613302615
+    },
+    "Random Forest": {
+      "without": 0.8632285782189429,
+      "with": 0.8634778760764839
+    }
+  }
+}

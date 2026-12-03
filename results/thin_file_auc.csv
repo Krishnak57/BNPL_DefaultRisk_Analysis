@@ -2,7 +2,7 @@ Model,AUC_thin_file,AUC_established
 Logistic Regression,0.8506,0.8577
 Decision Tree,0.8534,0.8535
 Random Forest,0.8612,0.8634
-SVM (RBF),0.8303,0.8482
+SVM (RBF),0.8302,0.8482
 Gradient Boosting (benchmark),0.8611,0.8655
 _counts,2336.0000,27664.0000
 _default_rate,0.1276,0.0617

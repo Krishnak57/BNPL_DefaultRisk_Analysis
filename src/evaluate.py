@@ -30,15 +30,27 @@ def bootstrap_auc_ci(y, s, n=300, seed=0):
     return float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))
 
 
+def caught_in_top(y, s, share=0.15) -> float:
+    """If the lender reviews the `share` of applicants with the highest risk scores,
+    what fraction of all the people who later default are in that group?"""
+    y, s = np.asarray(y), np.asarray(s)
+    k = int(round(share * len(s)))
+    top = np.argsort(-s, kind="mergesort")[:k]
+    return float(y[top].sum() / y.sum())
+
+
 def summarize(y, s, threshold) -> dict:
-    pred = (s >= threshold).astype(int)
+    # Random-forest scores have many exact ties, and parallel tree-averaging can change the
+    # last floating-point digit between runs. A tiny tolerance stops tied borrowers from
+    # flipping across the cutoff, so precision/recall are identical on every machine.
+    pred = (s >= threshold - 1e-9).astype(int)
     lo, hi = bootstrap_auc_ci(y, s)
     return {
         "ROC_AUC": roc_auc_score(y, s), "AUC_CI_low": lo, "AUC_CI_high": hi,
         "PR_AUC": average_precision_score(y, s), "KS": ks_statistic(y, s),
         "Precision": precision_score(y, pred, zero_division=0),
         "Recall": recall_score(y, pred), "F1": f1_score(y, pred),
-        "Flagged_share": pred.mean(),
+        "Flagged_share": pred.mean(), "Caught_top15": caught_in_top(y, s, 0.15),
     }
 
 

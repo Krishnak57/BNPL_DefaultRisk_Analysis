@@ -149,6 +149,8 @@ def main():
     fig.savefig(FIGURES / "roc_pr_curves.png", dpi=200)
     plt.close(fig)
 
+    plot_summary(table, rb, yte.mean())
+
     # ---------- permutation importance (what drives the predictions) ----------
     rng = np.random.default_rng(RANDOM_STATE)
     sample = rng.choice(len(Xte), size=min(15_000, len(Xte)), replace=False)
@@ -175,9 +177,46 @@ def main():
     fig.savefig(FIGURES / "feature_importance.png", dpi=200)
     plt.close(fig)
 
-    print("\n", table[["ROC_AUC", "AUC_CI_low", "AUC_CI_high", "PR_AUC", "KS", "Precision", "Recall",
-                       "F1", "Fit_seconds"]].round(4))
+    with pd.option_context("display.width", 200):
+        print("\n", table[["ROC_AUC", "AUC_CI_low", "AUC_CI_high", "PR_AUC", "KS", "Precision", "Recall",
+                           "F1", "Caught_top15", "Fit_seconds"]].round(4))
+
+
+def plot_summary(table, rb, base_rate):
+    """Figure 1 of the report: AUC per model and default rate per risk group."""
+    fig, ax = plt.subplots(1, 2, figsize=(10, 3.3), gridspec_kw={"width_ratios": [1.15, 1]})
+    names = MODEL_ORDER[::-1]
+    yy = np.arange(len(names))
+    auc = table.loc[names, "ROC_AUC"].values
+    err = np.vstack([auc - table.loc[names, "AUC_CI_low"].values, table.loc[names, "AUC_CI_high"].values - auc])
+    # dots + 95% ranges (not bars): the axis does not start at 0, and bars would exaggerate the gaps
+    for i, n in enumerate(names):
+        ax[0].errorbar(auc[i], i, xerr=err[:, [i]], fmt="o", ms=8, color=COLORS[n], ecolor=COLORS[n],
+                       elinewidth=2, capsize=3)
+        ax[0].text(table.loc[n, "AUC_CI_high"] + 0.002, i, f"{auc[i]:.3f}", va="center", fontsize=8)
+    ax[0].set_yticks(yy, [SHORT[n].replace("GB (benchmark)", "Gradient boosting (ref.)").replace("LR", "Logistic regression")
+                          .replace("DT", "Decision tree").replace("RF", "Random forest") for n in names])
+    ax[0].set(xlim=(0.80, 0.89), xlabel="AUC on unseen test data (lines = 95% range)",
+              title="(a) How well each model ranks borrowers")
+    ax[0].grid(axis="y", visible=False)
+    lbl = ["Safest 60%", "Next 25%", "Next 10%", "Riskiest 5%"]
+    vals = rb["default_rate"].values * 100
+    bars = ax[1].bar(lbl, vals, color=COLORS["Random Forest"], width=0.6)
+    ax[1].bar_label(bars, labels=[f"{v:.1f}%" for v in vals], padding=2, fontsize=8)
+    ax[1].axhline(base_rate * 100, color="#999999", ls="--", lw=0.8)
+    ax[1].text(-0.4, base_rate * 100 + 1.2, f"average {base_rate:.1%}", fontsize=7, color="#666666")
+    ax[1].set(ylabel="Share who defaulted (%)", ylim=(0, 55),
+              title="(b) Random forest risk groups (test data)")
+    ax[1].grid(axis="x", visible=False)
+    fig.tight_layout()
+    fig.savefig(FIGURES / "model_summary.png", dpi=200)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
-    main()
+    if "--plot-only" in sys.argv:   # redraw Figure 1 from saved results
+        plot_summary(pd.read_csv(RESULTS / "model_comparison.csv", index_col=0),
+                     pd.read_csv(RESULTS / "risk_bands.csv", index_col=0),
+                     pd.read_csv(RESULTS / "test_scores.csv")["y"].mean())
+    else:
+        main()
